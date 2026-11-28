@@ -142,6 +142,14 @@ be installed next to each other.
   current kernel), `ref` set to the tag and `attach` on. Also the way to
   add Ubuntu releases a release doesn't build for (e.g. 26.10). See
   [`docs/ubuntu.md`](docs/ubuntu.md).
+
+  Both GitHub workflows resolve the kernel list first and skip any kernel
+  the release already has a `sinput-modules-*` package for, before
+  building anything. If none is missing, the run ends green after about a
+  minute, so `latest` is a cheap thing to run whenever you wonder whether
+  a new kernel is out. The run summary lists what was skipped and what was
+  built. Tick `force` to rebuild anyway; with `attach` on, that replaces
+  the attached module packages (sinput-common is never replaced).
 * **Raspberry Pi (Gitea / GitLab)**: run CI by hand on the tag with
   `kernel_releases` / `KERNEL_RELEASES` set, download the `rpi3-binary-deb`
   artifact, and attach the `sinput-modules-*.deb` to the release by hand.

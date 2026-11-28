@@ -8,6 +8,25 @@ device over BLE; see [`docs/research.md`](docs/research.md) for each run.
 
 ## [Unreleased]
 
+### Changed
+
+- The "Raspberry Pi targeted .debs" and "Ubuntu targeted .debs" workflows
+  skip kernels the release already has a module package for. They resolve
+  `latest`/`previous`/`first` first and check the release's assets before
+  building, and a run with nothing missing ends green without building.
+  A new `force` input rebuilds anyway and, with `attach`, replaces the
+  attached module packages.
+
+### Added
+
+- `--resolve` for `scripts/build-rpi-debs.sh` and
+  `scripts/build-ubuntu-debs.sh`: prints the exact kernel releases the
+  arguments name and exits without building. Build dependencies are now
+  installed only once there is something to build, so `--list` is
+  faster too.
+- `scripts/kernel-debs-to-build.sh`: given exact kernel releases, prints
+  the ones a GitHub Release doesn't have a module package for yet.
+
 ## [0.4.4] - 2026-11-16
 
 ### Changed

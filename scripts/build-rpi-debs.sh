@@ -42,6 +42,10 @@ Options:
   -o DIR     Output directory (default: out).
   --list     Print every kernel release the archive has headers for,
              oldest first, and exit.
+  --resolve  Print the kernel releases the arguments name, one per line
+             (latest etc. looked up, short forms expanded, duplicates
+             dropped), and exit without building. The workflows use it
+             to skip kernels a release already has packages for.
   -h, --help Show this help.
 
 Environment:
@@ -61,6 +65,7 @@ die() {
 FLAVOUR="${RPI_FLAVOUR:-rpi-v8}"
 OUTDIR="out"
 LIST_ONLY=false
+RESOLVE_ONLY=false
 RELEASES=""
 KEYRING_URL="https://archive.raspberrypi.com/debian/pool/main/r/raspberrypi-archive-keyring/raspberrypi-archive-keyring_2025.1+rpt1_all.deb"
 
@@ -72,6 +77,7 @@ while [ $# -gt 0 ]; do
 		shift 2
 		;;
 	--list) LIST_ONLY=true; shift ;;
+	--resolve) RESOLVE_ONLY=true; shift ;;
 	-h | --help) usage; exit 0 ;;
 	-*) usage >&2; die "unknown option: $1" ;;
 	*) RELEASES="$RELEASES $1"; shift ;;
@@ -93,8 +99,7 @@ if [ -n "${APT_PROXY:-}" ]; then
 fi
 
 apt-get update -qq
-apt-get install -y -qq curl ca-certificates build-essential bc flex bison \
-	libssl-dev libelf-dev kmod >/dev/null
+apt-get install -y -qq curl ca-certificates >/dev/null
 if [ ! -e /etc/apt/sources.list.d/raspi.list ]; then
 	curl -fsSL "$KEYRING_URL" -o /tmp/raspberrypi-archive-keyring.deb
 	dpkg -i /tmp/raspberrypi-archive-keyring.deb >/dev/null
@@ -143,29 +148,48 @@ resolve() {
 	esac
 }
 
+# Every kernel release the arguments name, one per line, in order, each
+# once. Progress notes go to stderr, so --resolve's stdout is just the list.
+resolve_all() {
+	seen=" "
+	for want in ${RELEASES:-latest}; do
+		rel="$(resolve "$want")"
+		if [ -z "$rel" ]; then
+			# resolve's die only left its $(...) subshell.
+			[ -n "$(current)" ] || die "couldn't resolve linux-headers-${FLAVOUR} to a kernel release"
+			echo "No ${want} kernel: the current kernel is the only one in its series. Skipping." >&2
+			continue
+		fi
+		case "$rel" in *+*) ;; *) rel="${rel}+rpt-${FLAVOUR}" ;; esac
+		case "$seen" in *" $rel "*)
+			echo "${want} is ${rel}, already listed. Skipping." >&2
+			continue
+			;;
+		esac
+		seen="${seen}${rel} "
+		[ "$want" = "$rel" ] || echo "${want}: ${rel}" >&2
+		if ! available | grep -qxF "$rel"; then
+			echo "Kernel releases with headers in the archive:" >&2
+			available >&2
+			die "no linux-headers-${rel} in the Raspberry Pi archive"
+		fi
+		echo "$rel"
+	done
+}
+
+# Assigned on its own line so a die inside it stops the script (set -e).
+TARGETS="$(resolve_all)"
+
+if $RESOLVE_ONLY; then
+	[ -z "$TARGETS" ] || printf '%s\n' "$TARGETS"
+	exit 0
+fi
+
+apt-get install -y -qq build-essential bc flex bison libssl-dev libelf-dev \
+	kmod >/dev/null
+
 mkdir -p "$OUTDIR"
-BUILT=" "
-for want in ${RELEASES:-latest}; do
-	rel="$(resolve "$want")"
-	if [ -z "$rel" ]; then
-		# resolve's die only left its $(...) subshell.
-		[ -n "$(current)" ] || die "couldn't resolve linux-headers-${FLAVOUR} to a kernel release"
-		echo "No ${want} kernel: the current kernel is the only one in its series. Skipping."
-		continue
-	fi
-	case "$rel" in *+*) ;; *) rel="${rel}+rpt-${FLAVOUR}" ;; esac
-	case "$BUILT" in *" $rel "*)
-		echo "${want} is ${rel}, already built. Skipping."
-		continue
-		;;
-	esac
-	BUILT="${BUILT}${rel} "
-	[ "$want" = "$rel" ] || echo "${want}: ${rel}"
-	if ! available | grep -qxF "$rel"; then
-		echo "Kernel releases with headers in the archive:" >&2
-		available >&2
-		die "no linux-headers-${rel} in the Raspberry Pi archive"
-	fi
+for rel in $TARGETS; do
 	apt-get install -y -qq "linux-headers-${rel}" >/dev/null
 	# Must be the /lib/modules/<release>/build symlink, not the
 	# /usr/src/linux-headers-<release> path it points at:
