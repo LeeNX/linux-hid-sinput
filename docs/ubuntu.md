@@ -54,11 +54,13 @@ kernel over ssh and builds for exactly that:
 scripts/podman-build-ubuntu-debs.sh -t my-ubuntu-box -o out/my-ubuntu-box
 ```
 
-This writes two packages:
+This writes three packages (the [`-dbgsym`](#debug-symbols) one is only
+needed for debugging):
 
 ```
 out/my-ubuntu-box/sinput-common_0.4.4_all.deb
 out/my-ubuntu-box/sinput-modules-7.0.0-43-generic_0.4.4-ubuntu26.04_amd64.deb
+out/my-ubuntu-box/sinput-modules-7.0.0-43-generic-dbgsym_0.4.4-ubuntu26.04_amd64.deb
 ```
 
 The module package's version ends in the Ubuntu version (`-ubuntu26.04`):
@@ -245,6 +247,50 @@ sudo apt remove 'sinput-modules-*' sinput-common
 apt removes any module package along with `sinput-common`, since they
 depend on it. Use `apt purge` instead of `apt remove` to also delete
 `/etc/sinput/ids.conf`, including local edits.
+
+## Debug symbols
+
+Ubuntu's kernels are built with debug info, so the module is too. The
+module package ships it without that (about 15 KB instead of 470 KB),
+and each one comes with a matching `-dbgsym` package that holds the debug
+info. You only need it to track down a problem in the module, e.g. to turn
+the addresses in a kernel oops into source lines.
+
+Install the module package first (e.g. with the
+[quick install](#quick-install-or-upgrade-from-a-release) line), then its
+`-dbgsym` package from the same release. Set `V` to that release: `0.4.5`
+below is a placeholder for the first release with `-dbgsym` packages,
+since v0.4.4 and earlier have none (see the end of this section):
+
+```sh
+V=0.4.5; D=$(mktemp -d) && cd "$D" && curl -fLO "https://github.com/LeeNX/linux-hid-sinput/releases/download/v$V/sinput-modules-$(uname -r)-dbgsym_${V}-ubuntu$(. /etc/os-release; echo "$VERSION_ID")_$(dpkg --print-architecture).deb" && sudo apt install -y ./*.deb; s=$?; cd / && rm -rf "$D"; (exit $s)
+```
+
+It depends on the module package at exactly the same version (`=`), so
+apt refuses it next to a module from another release. The version
+doesn't identify the build itself, though, so take both from the same
+release download, and if in doubt check that the module's build ID
+matches the one the `-dbgsym` package was split from:
+
+```sh
+readelf -n /lib/modules/$(uname -r)/extra/sinput.ko | grep 'Build ID'
+dpkg-query -W -f '${Build-Ids}\n' "sinput-modules-$(uname -r)-dbgsym"
+```
+
+gdb finds the debug info on its own, through the module's debug link or
+its build ID; give it the function and offset from the oops's `RIP:` or
+call trace line:
+
+```sh
+gdb -batch -ex 'list *(sinput_raw_event+0x2c)' /lib/modules/$(uname -r)/extra/sinput.ko
+```
+
+The `-dbgsym` package puts the debug file at
+`/usr/lib/debug/lib/modules/<release>/extra/sinput.ko.debug`, with a
+`/usr/lib/debug/.build-id/` link to it, the layout gdb and `crash`
+expect. Releases up to v0.4.4 have no `-dbgsym` packages: their modules
+still contain the debug info, so gdb works on the installed module as
+it is.
 
 ## Troubleshooting
 
