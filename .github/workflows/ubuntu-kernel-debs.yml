@@ -22,6 +22,14 @@ name: Ubuntu targeted .debs
 # archive moved to old-releases.ubuntu.com and its headers no longer
 # install.
 #
+# Kernels the release for `ref` already has a module package for are
+# skipped before anything is built: `latest` etc. are resolved first
+# (build-ubuntu-debs.sh --resolve) and checked against the release's
+# assets, and if none is missing the run ends there, green. `force`
+# builds them anyway and, with `attach`, replaces the attached ones (e.g.
+# a package that was attached broken). Without a release for `ref` (a
+# branch, or a tag not released yet) everything asked for is built.
+#
 # Releases are picked by version number (the ubuntu:<version> image
 # tags), with the codename only shown in the list.
 #
@@ -65,6 +73,12 @@ on:
           release tag)
         type: boolean
         default: false
+      force:
+        description: >-
+          Build kernels the release already has packages for, and replace
+          them if attaching
+        type: boolean
+        default: false
   # Same inputs for release.yml; workflow_call has no choice type, so
   # ubuntu_release is just the version there, e.g. 26.04.
   workflow_call:
@@ -82,6 +96,9 @@ on:
         type: string
         default: ""
       attach:
+        type: boolean
+        default: false
+      force:
         type: boolean
         default: false
 
@@ -107,8 +124,14 @@ jobs:
           RELEASE: ${{ inputs.ubuntu_release }}
           KERNEL_RELEASES: ${{ inputs.kernel_releases }}
           REF: ${{ inputs.ref || github.ref_name }}
+          TAG: ${{ inputs.ref }}
+          ATTACH: ${{ inputs.attach }}
         run: |
           set -eu
+          if [ "$ATTACH" = true ] && [ -z "$TAG" ]; then
+            echo "::error::attach needs ref set to a release tag"
+            exit 1
+          fi
           case "$KERNEL_RELEASES" in
           *[!0-9A-Za-z.+_\ -]*)
             echo "::error::kernel_releases may only hold kernel release names separated by spaces, got: $KERNEL_RELEASES"
@@ -126,20 +149,69 @@ jobs:
           if [ ! -x src/scripts/build-ubuntu-debs.sh ]; then
             cp tools/scripts/build-ubuntu-debs.sh src/scripts/
           fi
-          echo "UBUNTU=${RELEASE%% *}" >> "$GITHUB_ENV"
+          ubuntu="${RELEASE%% *}"
+          echo "UBUNTU=$ubuntu" >> "$GITHUB_ENV"
+          echo "VERSION=$(grep -m1 '^PACKAGE_VERSION=' src/dkms.conf | cut -d'"' -f2)" >> "$GITHUB_ENV"
+          # The -ubuntu<version> package suffix arrived in v0.4.4; older
+          # tags name their packages without it.
+          if grep -q VERSION_SUFFIX src/scripts/build-binary-deb.sh &&
+            grep -q VERSION_SUFFIX src/scripts/build-ubuntu-debs.sh; then
+            echo "SUFFIX=-ubuntu$ubuntu" >> "$GITHUB_ENV"
+          else
+            echo "SUFFIX=" >> "$GITHUB_ENV"
+          fi
           # Artifact names can't contain '/', which branch names can.
           echo "REF_SLUG=$(printf '%s' "$REF" | tr -c 'A-Za-z0-9._-' '-')" >> "$GITHUB_ENV"
-      - name: Build .debs in ubuntu:${{ env.UBUNTU }}
+      - name: Pick the kernels to build
+        id: plan
         env:
           KERNEL_RELEASES: ${{ inputs.kernel_releases }}
+          TAG: ${{ inputs.ref }}
+          FORCE: ${{ inputs.force }}
+          ON_MISSING_RELEASE: ${{ inputs.attach && 'fail' || 'build' }}
+          ARCH: ${{ inputs.arch }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
           set -euf
+          # latest/previous/first -> exact releases, with this workflow's
+          # copy of the script: older tags' copies have no --resolve.
           # Unquoted on purpose: a space-separated list, possibly empty
           # (set -f: no globbing; the characters were checked above).
           # shellcheck disable=SC2086
+          resolved=$(docker run --rm -v "$PWD/tools:/tools:ro" \
+            "docker.io/library/ubuntu:$UBUNTU" \
+            /tools/scripts/build-ubuntu-debs.sh --resolve $KERNEL_RELEASES)
+          [ -n "$resolved" ] || { echo "::error::no kernel to build"; exit 1; }
+          # shellcheck disable=SC2086
+          kernels=$(tools/scripts/kernel-debs-to-build.sh $resolved 2>plan.log) ||
+            { cat plan.log; exit 1; }
+          cat plan.log
+          {
+            echo "### Ubuntu $UBUNTU $ARCH, ${TAG:-$GITHUB_REF_NAME}"
+            echo
+            sed 's/^/- /' plan.log
+          } >> "$GITHUB_STEP_SUMMARY"
+          kernels=$(printf '%s' "$kernels" | tr '\n' ' ')
+          echo "kernels=$kernels" >> "$GITHUB_OUTPUT"
+          if [ -n "$kernels" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$TAG already has packages for every kernel asked for; nothing to build (force rebuilds them)"
+          fi
+      - name: Build .debs in ubuntu:${{ env.UBUNTU }}
+        if: ${{ steps.plan.outputs.build == 'true' }}
+        env:
+          KERNELS: ${{ steps.plan.outputs.kernels }}
+        run: |
+          set -euf
+          # Unquoted on purpose: a space-separated list of exact releases.
+          # shellcheck disable=SC2086
           docker run --rm -v "$PWD/src:/src" "docker.io/library/ubuntu:$UBUNTU" \
-            /src/scripts/build-ubuntu-debs.sh -o /src/out $KERNEL_RELEASES
+            /src/scripts/build-ubuntu-debs.sh -o /src/out $KERNELS
       - uses: actions/upload-artifact@v7.0.1
+        if: ${{ steps.plan.outputs.build == 'true' }}
         with:
           name: sinput-ubuntu-${{ env.UBUNTU }}-${{ inputs.arch }}-debs-${{ env.REF_SLUG }}
           path: src/out/*.deb
@@ -147,12 +219,13 @@ jobs:
           # option) is a failure, not a warning.
           if-no-files-found: error
       - name: Attach to the release
-        if: ${{ inputs.attach }}
+        if: ${{ inputs.attach && steps.plan.outputs.build == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_API: https://api.github.com
           REPO: ${{ github.repository }}
           TAG: ${{ inputs.ref }}
+          FORCE: ${{ inputs.force }}
         run: |
           set -eu
           if [ -z "$TAG" ]; then
@@ -167,17 +240,31 @@ jobs:
           }
           # printf, not echo: see the same note in release.yml.
           upload_url=$(printf '%s' "$release" | jq -r .upload_url | sed 's/{.*}//')
-          existing=$(printf '%s' "$release" | jq -r '.assets[].name')
 
           # Already-attached names are skipped, so sinput-common (usually
-          # there from the release itself) and re-runs are harmless.
+          # there from the release itself) and re-runs are harmless. With
+          # force, module packages are replaced; sinput-common never is.
           for f in src/out/*.deb; do
             name=$(basename "$f")
             # GitHub stores '+' in asset names as '.'.
             stored=$(printf '%s' "$name" | tr '+' '.')
-            if printf '%s\n' "$existing" | grep -qxF "$stored"; then
-              echo "Already attached, skipping: $stored"
-              continue
+            # "<id> <state>" of an asset by that name, if there is one.
+            asset=$(printf '%s' "$release" |
+              jq -r --arg n "$stored" '.assets[] | select(.name == $n) | "\(.id) \(.state)"')
+            if [ -n "$asset" ]; then
+              case "${asset#* }:$FORCE:$name" in
+              uploaded:true:sinput-modules-*) why="to replace (force)" ;;
+              uploaded:*)
+                echo "Already attached, skipping: $stored"
+                continue
+                ;;
+              # e.g. "starter": an upload that failed part way.
+              *) why="incomplete upload (${asset#* })" ;;
+              esac
+              curl -fsSL -X DELETE "$GITHUB_API/repos/$REPO/releases/assets/${asset%% *}" \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json"
+              echo "Removed, $why: $stored"
             fi
             curl -fsSL -X POST "${upload_url}?name=${name}" \
               -H "Authorization: Bearer $GH_TOKEN" \

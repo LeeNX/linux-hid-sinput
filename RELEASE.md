@@ -131,6 +131,13 @@ new one. Releases from v0.4.1 on support this; earlier ones can't, because
 their per-kernel packages each shipped `/etc/sinput/ids.conf` and so can't
 be installed next to each other.
 
+On GitHub this mostly happens by itself: the "New kernel .debs" workflow
+([`.github/workflows/new-kernel-debs.yml`](.github/workflows/new-kernel-debs.yml))
+runs every Monday and attaches packages for any `previous`/`latest`
+Raspberry Pi and Ubuntu 26.04/24.04 kernel the newest release is missing.
+The steps below are for anything else: an older release, another Ubuntu
+release or architecture, or a specific kernel.
+
 * **Raspberry Pi (GitHub)**: Actions → "Raspberry Pi targeted .debs" → Run workflow, with the
   release tag (e.g. `v0.4.1`) and the kernel release(s) (e.g. `6.18.60`, or
   `6.18.60+rpt-rpi-v8` as `uname -r` prints it; empty = current). It builds
@@ -142,6 +149,14 @@ be installed next to each other.
   current kernel), `ref` set to the tag and `attach` on. Also the way to
   add Ubuntu releases a release doesn't build for (e.g. 26.10). See
   [`docs/ubuntu.md`](docs/ubuntu.md).
+
+  Both GitHub workflows resolve the kernel list first and skip any kernel
+  the release already has a `sinput-modules-*` package for, before
+  building anything. If none is missing, the run ends green after about a
+  minute, so `latest` is a cheap thing to run whenever you wonder whether
+  a new kernel is out. The run summary lists what was skipped and what was
+  built. Tick `force` to rebuild anyway; with `attach` on, that replaces
+  the attached module packages (sinput-common is never replaced).
 * **Raspberry Pi (Gitea / GitLab)**: run CI by hand on the tag with
   `kernel_releases` / `KERNEL_RELEASES` set, download the `rpi3-binary-deb`
   artifact, and attach the `sinput-modules-*.deb` to the release by hand.

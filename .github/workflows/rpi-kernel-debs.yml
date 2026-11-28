@@ -15,10 +15,15 @@ name: Raspberry Pi targeted .debs
 # /etc/sinput/ids.conf themselves, so a second kernel's package from the
 # same tag couldn't be installed next to the first anyway.
 #
-# Already-attached assets with the same name are left alone, so re-running
-# for a kernel that's already there, or with a kernel list that overlaps
-# what's attached, is harmless. sinput-common is attached only if the
-# release doesn't have it yet.
+# Kernels the release already has a module package for are skipped before
+# anything is built: `latest` etc. are resolved first (build-rpi-debs.sh
+# --resolve, from this workflow's ref so older tags get it too) and
+# checked against the release's assets, and if none is missing the run
+# ends there, green. So re-running for a kernel that's already there, or
+# with a kernel list that overlaps what's attached, costs a minute, not a
+# build. `force` builds them anyway and, with `attach`, replaces the
+# attached ones (e.g. a package that was attached broken). sinput-common
+# is attached only if the release doesn't have it yet, and never replaced.
 
 on:
   workflow_dispatch:
@@ -38,6 +43,27 @@ on:
         description: Attach to the release (off = build artifact only)
         type: boolean
         default: true
+      force:
+        description: >-
+          Build kernels the release already has packages for, and replace
+          them if attaching
+        type: boolean
+        default: false
+  # Same inputs for new-kernel-debs.yml (the weekly check).
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      kernel_releases:
+        type: string
+        default: ""
+      attach:
+        type: boolean
+        default: true
+      force:
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -53,35 +79,91 @@ jobs:
           apt-get install -y -qq curl ca-certificates gnupg jq
           curl -fsSL https://deb.nodesource.com/setup_lts.x | bash -
           apt-get install -y -qq nodejs git
+      # This workflow's own ref, for --resolve and kernel-debs-to-build.sh,
+      # which older tags don't have.
+      - uses: actions/checkout@v7.0.1
+        with:
+          path: tools
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ inputs.tag }}
+          path: src
       - name: Check the tag supports side-by-side kernel packages
         # Via env, not ${{ }} in the script: the tag name is user input.
         env:
           TAG: ${{ inputs.tag }}
+          KERNEL_RELEASES: ${{ inputs.kernel_releases }}
         run: |
-          if [ ! -x scripts/build-rpi-debs.sh ] || [ ! -x scripts/build-common-deb.sh ]; then
+          set -eu
+          case "$KERNEL_RELEASES" in
+          *[!0-9A-Za-z.+_\ -]*)
+            echo "::error::kernel_releases may only hold kernel release names separated by spaces, got: $KERNEL_RELEASES"
+            exit 1
+            ;;
+          esac
+          if [ ! -x src/scripts/build-rpi-debs.sh ] || [ ! -x src/scripts/build-common-deb.sh ]; then
             echo "::error::${TAG} predates sinput-common (v0.4.1); its per-kernel packages can't be installed side by side, so extra kernels can't be added to it"
             exit 1
           fi
-      - name: Build binary .debs
+          echo "VERSION=$(grep -m1 '^PACKAGE_VERSION=' src/dkms.conf | cut -d'"' -f2)" >> "$GITHUB_ENV"
+      - name: Pick the kernels to build
+        id: plan
         env:
           KERNEL_RELEASES: ${{ inputs.kernel_releases }}
+          TAG: ${{ inputs.tag }}
+          FORCE: ${{ inputs.force }}
+          ON_MISSING_RELEASE: ${{ inputs.attach && 'fail' || 'build' }}
+          ARCH: arm64
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
-          # Unquoted on purpose: a space-separated list, possibly empty.
-          ./scripts/build-rpi-debs.sh -o out $KERNEL_RELEASES
+          set -euf
+          # Unquoted on purpose: a space-separated list, possibly empty
+          # (set -f: no globbing; the characters were checked above).
+          # shellcheck disable=SC2086
+          resolved=$(tools/scripts/build-rpi-debs.sh --resolve $KERNEL_RELEASES)
+          [ -n "$resolved" ] || { echo "::error::no kernel to build"; exit 1; }
+          # shellcheck disable=SC2086
+          kernels=$(tools/scripts/kernel-debs-to-build.sh $resolved 2>plan.log) ||
+            { cat plan.log; exit 1; }
+          cat plan.log
+          {
+            echo "### Raspberry Pi arm64, $TAG"
+            echo
+            sed 's/^/- /' plan.log
+          } >> "$GITHUB_STEP_SUMMARY"
+          kernels=$(printf '%s' "$kernels" | tr '\n' ' ')
+          echo "kernels=$kernels" >> "$GITHUB_OUTPUT"
+          if [ -n "$kernels" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$TAG already has packages for every kernel asked for; nothing to build (force rebuilds them)"
+          fi
+      - name: Build binary .debs
+        if: ${{ steps.plan.outputs.build == 'true' }}
+        env:
+          KERNELS: ${{ steps.plan.outputs.kernels }}
+        run: |
+          set -euf
+          # Unquoted on purpose: a space-separated list of exact releases.
+          # -o is relative to the script's checkout: src/out.
+          # shellcheck disable=SC2086
+          ./src/scripts/build-rpi-debs.sh -o out $KERNELS
       - uses: actions/upload-artifact@v7.0.1
+        if: ${{ steps.plan.outputs.build == 'true' }}
         with:
           name: sinput-rpi-arm64-debs-${{ inputs.tag }}
-          path: out/*.deb
+          path: src/out/*.deb
+          if-no-files-found: error
       - name: Attach to the release
-        if: ${{ inputs.attach }}
+        if: ${{ inputs.attach && steps.plan.outputs.build == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_API: https://api.github.com
           REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
+          FORCE: ${{ inputs.force }}
         run: |
           release=$(curl -fsSL "$GITHUB_API/repos/$REPO/releases/tags/$TAG" \
             -H "Authorization: Bearer $GH_TOKEN" \
@@ -91,16 +173,29 @@ jobs:
           }
           # printf, not echo: see the same note in release.yml.
           upload_url=$(printf '%s' "$release" | jq -r .upload_url | sed 's/{.*}//')
-          existing=$(printf '%s' "$release" | jq -r '.assets[].name')
 
-          for f in out/*.deb; do
+          for f in src/out/*.deb; do
             name=$(basename "$f")
             # GitHub stores '+' in asset names as '.', e.g.
             # sinput-modules-6.18.60.rpt-rpi-v8_0.4.1_arm64.deb.
             stored=$(printf '%s' "$name" | tr '+' '.')
-            if printf '%s\n' "$existing" | grep -qxF "$stored"; then
-              echo "Already attached, skipping: $stored"
-              continue
+            # "<id> <state>" of an asset by that name, if there is one.
+            asset=$(printf '%s' "$release" |
+              jq -r --arg n "$stored" '.assets[] | select(.name == $n) | "\(.id) \(.state)"')
+            if [ -n "$asset" ]; then
+              case "${asset#* }:$FORCE:$name" in
+              uploaded:true:sinput-modules-*) why="to replace (force)" ;;
+              uploaded:*)
+                echo "Already attached, skipping: $stored"
+                continue
+                ;;
+              # e.g. "starter": an upload that failed part way.
+              *) why="incomplete upload (${asset#* })" ;;
+              esac
+              curl -fsSL -X DELETE "$GITHUB_API/repos/$REPO/releases/assets/${asset%% *}" \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json"
+              echo "Removed, $why: $stored"
             fi
             curl -fsSL -X POST "${upload_url}?name=${name}" \
               -H "Authorization: Bearer $GH_TOKEN" \

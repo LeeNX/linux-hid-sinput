@@ -129,6 +129,11 @@ the list, and paste in kernel release(s) or leave them empty for the
 release's current kernel. Optionally give a tag to build and attach the
 `.deb`s to its release. The `.deb`s are a workflow artifact.
 
+With a release tag as `ref`, kernels that release already has a package
+for are skipped, and a run with nothing new to build ends there. Tick
+`force` to build them anyway (and, with `attach`, replace the attached
+ones).
+
 The build prints the module's vermagic. Its first word must be the
 target's `uname -r`:
 

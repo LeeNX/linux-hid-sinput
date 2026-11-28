@@ -154,7 +154,9 @@ installed headers are reused between builds.
   job's artifact has the `.deb`s.
 * **GitHub, straight onto the release:** run the "Raspberry Pi targeted .debs"
   workflow ([`.github/workflows/rpi-kernel-debs.yml`](../.github/workflows/rpi-kernel-debs.yml))
-  with the release tag and kernel list. See [`RELEASE.md`](../RELEASE.md).
+  with the release tag and kernel list. Kernels the release already has a
+  package for are skipped unless `force` is ticked. See
+  [`RELEASE.md`](../RELEASE.md).
 
 ## Verifying before trusting an artifact
 
