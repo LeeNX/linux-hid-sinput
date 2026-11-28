@@ -1,0 +1,80 @@
+name: New kernel .debs
+
+# Weekly: attach module packages for any Raspberry Pi or Ubuntu kernel
+# that came out since the newest release. Runs the "Raspberry Pi targeted
+# .debs" and "Ubuntu targeted .debs" workflows with `previous latest` and
+# attach on, against the newest (non-pre-)release. Those skip every kernel
+# the release already has a package for, so a week with no new kernel
+# costs a few minutes of runner time and builds nothing; `previous` also
+# catches a kernel that came and went between two runs.
+#
+# Covers the same targets as release.yml: rpi-v8 arm64, and Ubuntu 26.04
+# and 24.04 LTS amd64. Keep the Ubuntu list in step with release.yml's.
+#
+# Run it by hand from the Actions tab too, optionally for an older
+# release tag. GitHub only runs schedules from the default branch, and
+# turns them off after 60 days without commits to the repository; re-enable
+# it from the Actions tab if that happens.
+
+on:
+  schedule:
+    # Mondays 03:17 UTC: off the hour, when scheduled runs pile up.
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to check. Empty = the newest release.
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+    steps:
+      - name: Pick the release
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          if [ -z "$TAG" ]; then
+            # The newest release that isn't a draft or pre-release.
+            TAG=$(gh api "repos/$REPO/releases/latest" --jq .tag_name)
+          fi
+          case "$TAG" in
+          *[!0-9A-Za-z._-]*)
+            echo "::error::not a release tag: $TAG"
+            exit 1
+            ;;
+          esac
+          echo "Checking $TAG for new kernels"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  rpi:
+    needs: release
+    uses: ./.github/workflows/rpi-kernel-debs.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+      kernel_releases: previous latest
+      attach: true
+
+  ubuntu:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        # Quoted: unquoted, YAML would read 24.10 as the number 24.1.
+        ubuntu_release: ["26.04", "24.04"]
+    uses: ./.github/workflows/ubuntu-kernel-debs.yml
+    with:
+      ubuntu_release: ${{ matrix.ubuntu_release }}
+      kernel_releases: previous latest
+      ref: ${{ needs.release.outputs.tag }}
+      attach: true

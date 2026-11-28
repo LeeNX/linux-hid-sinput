@@ -131,6 +131,13 @@ new one. Releases from v0.4.1 on support this; earlier ones can't, because
 their per-kernel packages each shipped `/etc/sinput/ids.conf` and so can't
 be installed next to each other.
 
+On GitHub this mostly happens by itself: the "New kernel .debs" workflow
+([`.github/workflows/new-kernel-debs.yml`](.github/workflows/new-kernel-debs.yml))
+runs every Monday and attaches packages for any `previous`/`latest`
+Raspberry Pi and Ubuntu 26.04/24.04 kernel the newest release is missing.
+The steps below are for anything else: an older release, another Ubuntu
+release or architecture, or a specific kernel.
+
 * **Raspberry Pi (GitHub)**: Actions → "Raspberry Pi targeted .debs" → Run workflow, with the
   release tag (e.g. `v0.4.1`) and the kernel release(s) (e.g. `6.18.60`, or
   `6.18.60+rpt-rpi-v8` as `uname -r` prints it; empty = current). It builds

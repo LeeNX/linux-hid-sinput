@@ -19,6 +19,10 @@ device over BLE; see [`docs/research.md`](docs/research.md) for each run.
 
 ### Added
 
+- "New kernel .debs" workflow: every Monday, attaches module packages
+  for any new Raspberry Pi (rpi-v8) and Ubuntu 26.04/24.04 kernel to the
+  newest release, so a kernel update no longer waits for a release or a
+  hand-run workflow. A week with no new kernel builds nothing.
 - `--resolve` for `scripts/build-rpi-debs.sh` and
   `scripts/build-ubuntu-debs.sh`: prints the exact kernel releases the
   arguments name and exits without building. Build dependencies are now

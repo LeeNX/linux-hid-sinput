@@ -49,6 +49,21 @@ on:
           them if attaching
         type: boolean
         default: false
+  # Same inputs for new-kernel-debs.yml (the weekly check).
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      kernel_releases:
+        type: string
+        default: ""
+      attach:
+        type: boolean
+        default: true
+      force:
+        type: boolean
+        default: false
 
 permissions:
   contents: write
