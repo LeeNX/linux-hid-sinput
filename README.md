@@ -271,7 +271,11 @@ sudo ./scripts/dkms-remove.sh
 * **Precompiled binary `.deb`** — [`./scripts/build-binary-deb.sh`](scripts/build-binary-deb.sh) `<KDIR>
   [output-dir]`. Ships a prebuilt `sinput.ko` for one exact kernel release; no
   compiler needed on the target at all, but it will not load on any other
-  kernel build (vermagic mismatch). See [`docs/rpi-hil.md`](docs/rpi-hil.md) for how to do this
+  kernel build (vermagic mismatch). If the kernel was built with debug
+  info (Ubuntu's are), the module is shipped without it, and its debug
+  info goes in a second package, `sinput-modules-<release>-dbgsym`, needed
+  only to track down a problem in the module (see
+  [Debug symbols](docs/ubuntu.md#debug-symbols)). See [`docs/rpi-hil.md`](docs/rpi-hil.md) for how to do this
   for a Raspberry Pi 3 target, including two real gotchas it took actually
   testing in containers to find (Raspberry Pi's kernel-headers packaging
   differs completely between OS releases, and a real apt-trust bootstrap
@@ -285,7 +289,9 @@ sudo ./scripts/dkms-remove.sh
   packages for several kernels (e.g. the old and new kernel across a
   Raspberry Pi kernel upgrade) and the DKMS package can all be installed at
   once. Install it together with the others:
-  `sudo dpkg -i sinput-common_*.deb sinput-modules-*.deb`.
+  `sudo dpkg -i sinput-common_*.deb sinput-modules-*.deb` (that glob also
+  installs any `-dbgsym` package in the directory, harmless but not
+  needed).
 
 For Raspberry Pi targets, [`./scripts/build-rpi-debs.sh`](scripts/build-rpi-debs.sh)
 `[KERNEL_RELEASE...]` wraps the binary build: it installs Raspberry Pi's

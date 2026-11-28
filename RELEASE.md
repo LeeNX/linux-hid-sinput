@@ -171,6 +171,12 @@ release or architecture, or a specific kernel.
   [`docs/ubuntu.md`](docs/ubuntu.md)), then
   `gh release upload <tag> out/sinput-modules-*.deb`.
 
+Where the kernel was built with debug info (Ubuntu's), each module
+package comes with a `sinput-modules-<release>-dbgsym` package, built and
+attached with it. The skip check only looks for the module package, so a
+kernel attached before `-dbgsym` packages existed (v0.4.4 and earlier)
+doesn't get one unless rebuilt with `force`.
+
 GitHub stores `+` in asset names as `.`, so
 `sinput-modules-6.18.60+rpt-rpi-v8_0.4.1_arm64.deb` shows up as
 `sinput-modules-6.18.60.rpt-rpi-v8_0.4.1_arm64.deb`; the package inside is

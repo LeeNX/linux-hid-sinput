@@ -10,6 +10,22 @@ device over BLE; see [`docs/research.md`](docs/research.md) for each run.
 
 ### Changed
 
+- Ubuntu module packages ship `sinput.ko` without its debug info: about
+  15 KB instead of 470 KB. Ubuntu's kernels are built with debug info,
+  which made every module built against their headers carry about 2.3 MB
+  of DWARF. Raspberry Pi packages are unchanged (their kernels have none).
+
+### Added
+
+- `sinput-modules-<release>-dbgsym` packages, next to every module
+  package whose kernel was built with debug info (so far, Ubuntu's): the
+  module's debug info, under `/usr/lib/debug` where gdb and `crash` look
+  for it, for tracking down a problem in the module. Built by
+  `scripts/build-binary-deb.sh` and attached to releases with the module
+  package. See [`docs/ubuntu.md`](docs/ubuntu.md#debug-symbols).
+
+### Changed
+
 - The "Raspberry Pi targeted .debs" and "Ubuntu targeted .debs" workflows
   skip kernels the release already has a module package for. They resolve
   `latest`/`previous`/`first` first and check the release's assets before

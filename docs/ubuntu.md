@@ -246,6 +246,36 @@ apt removes any module package along with `sinput-common`, since they
 depend on it. Use `apt purge` instead of `apt remove` to also delete
 `/etc/sinput/ids.conf`, including local edits.
 
+## Debug symbols
+
+Ubuntu's kernels are built with debug info, so the module is too. The
+module package ships it without that (about 15 KB instead of 470 KB),
+and each one comes with a matching `-dbgsym` package that holds the debug
+info. You only need it to track down a problem in the module, e.g. to turn
+the addresses in a kernel oops into source lines. Install it next to the
+module package, from the same release, with `V` set to it (a release
+after v0.4.4; see below):
+
+```sh
+V=0.4.5; D=$(mktemp -d) && cd "$D" && curl -fLO "https://github.com/LeeNX/linux-hid-sinput/releases/download/v$V/sinput-modules-$(uname -r)-dbgsym_${V}-ubuntu$(. /etc/os-release; echo "$VERSION_ID")_$(dpkg --print-architecture).deb" && sudo apt install -y ./*.deb; s=$?; cd / && rm -rf "$D"; (exit $s)
+```
+
+It's tied to the exact module package version (`=`), so apt refuses it
+for a different build. gdb finds the debug info on its own, through the
+module's debug link or its build ID; give it the function and offset
+from the oops's `RIP:` or call trace line:
+
+```sh
+gdb -batch -ex 'list *(sinput_raw_event+0x2c)' /lib/modules/$(uname -r)/extra/sinput.ko
+```
+
+The `-dbgsym` package puts the debug file at
+`/usr/lib/debug/lib/modules/<release>/extra/sinput.ko.debug`, with a
+`/usr/lib/debug/.build-id/` link to it, the layout gdb and `crash`
+expect. Releases up to v0.4.4 have no `-dbgsym` packages: their modules
+still contain the debug info, so gdb works on the installed module as
+it is.
+
 ## Troubleshooting
 
 * **`Unmet dependencies` / `iU` in `dpkg -l 'sinput*'`.** An earlier
