@@ -20,7 +20,7 @@ target runs one of those, run this on the target, with `V` set to the
 release:
 
 ```sh
-V=0.4.4; D=$(mktemp -d) && cd "$D" && u=https://github.com/LeeNX/linux-hid-sinput/releases/download/v$V && curl -fLO "$u/sinput-common_${V}_all.deb" && curl -fLO "$u/sinput-modules-$(uname -r)_${V}-ubuntu$(. /etc/os-release; echo "$VERSION_ID")_$(dpkg --print-architecture).deb" && sudo apt install -y ./*.deb && { [ ! -d /sys/module/sinput ] || sudo modprobe -r sinput; } && sudo modprobe sinput; s=$?; cd / && rm -rf "$D"; (exit $s)
+V=0.4.5; D=$(mktemp -d) && cd "$D" && u=https://github.com/LeeNX/linux-hid-sinput/releases/download/v$V && curl -fLO "$u/sinput-common_${V}_all.deb" && curl -fLO "$u/sinput-modules-$(uname -r)_${V}-ubuntu$(. /etc/os-release; echo "$VERSION_ID")_$(dpkg --print-architecture).deb" && sudo apt install -y ./*.deb && { [ ! -d /sys/module/sinput ] || sudo modprobe -r sinput; } && sudo modprobe sinput; s=$?; cd / && rm -rf "$D"; (exit $s)
 ```
 
 It downloads `sinput-common` and the module package for the running
@@ -58,9 +58,9 @@ This writes three packages (the [`-dbgsym`](#debug-symbols) one is only
 needed for debugging):
 
 ```
-out/my-ubuntu-box/sinput-common_0.4.4_all.deb
-out/my-ubuntu-box/sinput-modules-7.0.0-43-generic_0.4.4-ubuntu26.04_amd64.deb
-out/my-ubuntu-box/sinput-modules-7.0.0-43-generic-dbgsym_0.4.4-ubuntu26.04_amd64.deb
+out/my-ubuntu-box/sinput-common_0.4.5_all.deb
+out/my-ubuntu-box/sinput-modules-7.0.0-43-generic_0.4.5-ubuntu26.04_amd64.deb
+out/my-ubuntu-box/sinput-modules-7.0.0-43-generic-dbgsym_0.4.5-ubuntu26.04_amd64.deb
 ```
 
 The module package's version ends in the Ubuntu version (`-ubuntu26.04`):
@@ -258,9 +258,8 @@ the addresses in a kernel oops into source lines.
 
 Install the module package first (e.g. with the
 [quick install](#quick-install-or-upgrade-from-a-release) line), then its
-`-dbgsym` package from the same release. Set `V` to that release: `0.4.5`
-below is a placeholder for the first release with `-dbgsym` packages,
-since v0.4.4 and earlier have none (see the end of this section):
+`-dbgsym` package from the same release, with `V` set to it (v0.4.5 or
+later: v0.4.4 and earlier have none, see the end of this section):
 
 ```sh
 V=0.4.5; D=$(mktemp -d) && cd "$D" && curl -fLO "https://github.com/LeeNX/linux-hid-sinput/releases/download/v$V/sinput-modules-$(uname -r)-dbgsym_${V}-ubuntu$(. /etc/os-release; echo "$VERSION_ID")_$(dpkg --print-architecture).deb" && sudo apt install -y ./*.deb; s=$?; cd / && rm -rf "$D"; (exit $s)

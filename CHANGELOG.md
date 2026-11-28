@@ -8,12 +8,7 @@ device over BLE; see [`docs/research.md`](docs/research.md) for each run.
 
 ## [Unreleased]
 
-### Changed
-
-- Ubuntu module packages ship `sinput.ko` without its debug info: about
-  15 KB instead of 470 KB. Ubuntu's kernels are built with debug info,
-  which made every module built against their headers carry about 2.3 MB
-  of DWARF. Raspberry Pi packages are unchanged (their kernels have none).
+## [0.4.5] - 2026-11-28
 
 ### Added
 
@@ -23,18 +18,6 @@ device over BLE; see [`docs/research.md`](docs/research.md) for each run.
   for it, for tracking down a problem in the module. Built by
   `scripts/build-binary-deb.sh` and attached to releases with the module
   package. See [`docs/ubuntu.md`](docs/ubuntu.md#debug-symbols).
-
-### Changed
-
-- The "Raspberry Pi targeted .debs" and "Ubuntu targeted .debs" workflows
-  skip kernels the release already has a module package for. They resolve
-  `latest`/`previous`/`first` first and check the release's assets before
-  building, and a run with nothing missing ends green without building.
-  A new `force` input rebuilds anyway and, with `attach`, replaces the
-  attached module packages.
-
-### Added
-
 - "New kernel .debs" workflow: every Monday, attaches module packages
   for any new Raspberry Pi (rpi-v8) and Ubuntu 26.04/24.04 kernel to the
   newest release, so a kernel update no longer waits for a release or a
@@ -46,6 +29,19 @@ device over BLE; see [`docs/research.md`](docs/research.md) for each run.
   faster too.
 - `scripts/kernel-debs-to-build.sh`: given exact kernel releases, prints
   the ones a GitHub Release doesn't have a module package for yet.
+
+### Changed
+
+- Ubuntu module packages ship `sinput.ko` without its debug info: about
+  15 KB instead of 470 KB. Ubuntu's kernels are built with debug info,
+  which made every module built against their headers carry about 2.3 MB
+  of DWARF. Raspberry Pi packages are unchanged (their kernels have none).
+- The "Raspberry Pi targeted .debs" and "Ubuntu targeted .debs" workflows
+  skip kernels the release already has a module package for. They resolve
+  `latest`/`previous`/`first` first and check the release's assets before
+  building, and a run with nothing missing ends green without building.
+  A new `force` input rebuilds anyway and, with `attach`, replaces the
+  attached module packages.
 
 ## [0.4.4] - 2026-11-16
 
@@ -259,7 +255,8 @@ First release.
 - CI on Gitea, GitHub and GitLab, and release tooling (`scripts/release.sh`
   plus release workflows that attach both `.deb` files).
 
-[Unreleased]: https://github.com/LeeNX/linux-hid-sinput/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/LeeNX/linux-hid-sinput/compare/v0.4.5...HEAD
+[0.4.5]: https://github.com/LeeNX/linux-hid-sinput/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/LeeNX/linux-hid-sinput/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/LeeNX/linux-hid-sinput/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/LeeNX/linux-hid-sinput/compare/v0.4.1...v0.4.2

@@ -173,7 +173,7 @@ release or architecture, or a specific kernel.
 
 Where the kernel was built with debug info (Ubuntu's), each module
 package comes with a `sinput-modules-<release>-dbgsym` package, built and
-attached with it, from the first release after v0.4.4 on. Kernels added
+attached with it, from v0.4.5 on. Kernels added
 to v0.4.4 or earlier, by the weekly workflow too, get none, even with
 `force`: they're built with that tag's own `build-binary-deb.sh`, which
 predates `-dbgsym` packages. The skip check only looks for the module
