@@ -2,9 +2,12 @@
 
 What each release adds, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[semver](https://semver.org/) (pre-1.0: a minor bump means new features, a
-patch bump means fixes). "HIL-verified" means confirmed against a real SInput
-device over BLE; see [`docs/research.md`](docs/research.md) for each run.
+[semver](https://semver.org/) as it applies to the driver itself (`src/`).
+Pre-1.0, a minor bump means the driver gained features, and a patch bump
+means driver fixes, or a release that changes no driver code at all
+(packaging, scripts, CI or docs), even if it adds features there.
+"HIL-verified" means confirmed against a real SInput device over BLE; see
+[`docs/research.md`](docs/research.md) for each run.
 
 ## [Unreleased]
 
