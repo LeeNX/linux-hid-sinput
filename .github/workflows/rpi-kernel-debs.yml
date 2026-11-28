@@ -173,28 +173,29 @@ jobs:
           }
           # printf, not echo: see the same note in release.yml.
           upload_url=$(printf '%s' "$release" | jq -r .upload_url | sed 's/{.*}//')
-          existing=$(printf '%s' "$release" | jq -r '.assets[].name')
 
           for f in src/out/*.deb; do
             name=$(basename "$f")
             # GitHub stores '+' in asset names as '.', e.g.
             # sinput-modules-6.18.60.rpt-rpi-v8_0.4.1_arm64.deb.
             stored=$(printf '%s' "$name" | tr '+' '.')
-            if printf '%s\n' "$existing" | grep -qxF "$stored"; then
-              case "$FORCE:$name" in
-              true:sinput-modules-*)
-                id=$(printf '%s' "$release" |
-                  jq -r --arg n "$stored" '.assets[] | select(.name == $n) | .id')
-                curl -fsSL -X DELETE "$GITHUB_API/repos/$REPO/releases/assets/$id" \
-                  -H "Authorization: Bearer $GH_TOKEN" \
-                  -H "Accept: application/vnd.github+json"
-                echo "Removed, to replace (force): $stored"
-                ;;
-              *)
+            # "<id> <state>" of an asset by that name, if there is one.
+            asset=$(printf '%s' "$release" |
+              jq -r --arg n "$stored" '.assets[] | select(.name == $n) | "\(.id) \(.state)"')
+            if [ -n "$asset" ]; then
+              case "${asset#* }:$FORCE:$name" in
+              uploaded:true:sinput-modules-*) why="to replace (force)" ;;
+              uploaded:*)
                 echo "Already attached, skipping: $stored"
                 continue
                 ;;
+              # e.g. "starter": an upload that failed part way.
+              *) why="incomplete upload (${asset#* })" ;;
               esac
+              curl -fsSL -X DELETE "$GITHUB_API/repos/$REPO/releases/assets/${asset%% *}" \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json"
+              echo "Removed, $why: $stored"
             fi
             curl -fsSL -X POST "${upload_url}?name=${name}" \
               -H "Authorization: Bearer $GH_TOKEN" \

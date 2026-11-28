@@ -69,7 +69,9 @@ case "$code" in
 	;;
 *) die "GitHub API returned HTTP $code for the $TAG release" ;;
 esac
-existing=$(jq -r '.assets[].name' "$body")
+# Only completed uploads: a failed one can leave an asset behind in the
+# "starter" state, which the attach step replaces.
+existing=$(jq -r '.assets[] | select(.state == "uploaded") | .name' "$body")
 
 for rel in "$@"; do
 	name="sinput-modules-${rel}_${VERSION}${SUFFIX}_${ARCH}.deb"

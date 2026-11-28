@@ -88,6 +88,13 @@ done
 [ "$(dpkg --print-architecture)" = "arm64" ] ||
 	die "Raspberry Pi only publishes ${FLAVOUR} headers for arm64; run this in an arm64 container"
 
+# --resolve's stdout is the kernel list and nothing else (callers split
+# it into arguments): send everything else, apt's chatter included, to
+# stderr, and keep the real stdout as fd 3 for the list.
+if $RESOLVE_ONLY; then
+	exec 3>&1 1>&2
+fi
+
 ROOTDIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOTDIR"
 case "$OUTDIR" in /*) ;; *) OUTDIR="$ROOTDIR/$OUTDIR" ;; esac
@@ -168,7 +175,9 @@ resolve_all() {
 		esac
 		seen="${seen}${rel} "
 		[ "$want" = "$rel" ] || echo "${want}: ${rel}" >&2
-		if ! available | grep -qxF "$rel"; then
+		# Only when building: --resolve also has to name kernels whose
+		# headers have left the archive but that a release has packages for.
+		if ! $RESOLVE_ONLY && ! available | grep -qxF "$rel"; then
 			echo "Kernel releases with headers in the archive:" >&2
 			available >&2
 			die "no linux-headers-${rel} in the Raspberry Pi archive"
@@ -181,7 +190,7 @@ resolve_all() {
 TARGETS="$(resolve_all)"
 
 if $RESOLVE_ONLY; then
-	[ -z "$TARGETS" ] || printf '%s\n' "$TARGETS"
+	[ -z "$TARGETS" ] || printf '%s\n' "$TARGETS" >&3
 	exit 0
 fi
 
