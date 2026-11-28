@@ -173,9 +173,12 @@ release or architecture, or a specific kernel.
 
 Where the kernel was built with debug info (Ubuntu's), each module
 package comes with a `sinput-modules-<release>-dbgsym` package, built and
-attached with it. The skip check only looks for the module package, so a
-kernel attached before `-dbgsym` packages existed (v0.4.4 and earlier)
-doesn't get one unless rebuilt with `force`.
+attached with it, from the first release after v0.4.4 on. Kernels added
+to v0.4.4 or earlier, by the weekly workflow too, get none, even with
+`force`: they're built with that tag's own `build-binary-deb.sh`, which
+predates `-dbgsym` packages. The skip check only looks for the module
+package, so if a run attaches the module but fails on its `-dbgsym`
+package, re-run with `force`.
 
 GitHub stores `+` in asset names as `.`, so
 `sinput-modules-6.18.60+rpt-rpi-v8_0.4.1_arm64.deb` shows up as
