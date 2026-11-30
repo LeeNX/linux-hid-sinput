@@ -213,9 +213,26 @@ mokutil --sb-state                    # "SecureBoot enabled" means it will be re
 cat /sys/kernel/security/lockdown     # [none] means unsigned modules load
 ```
 
-With Secure Boot off (or on a machine without EFI) the module loads. The
-kernel logs `module verification failed: signature and/or required key
-missing - tainting kernel` once, which is expected.
+With Secure Boot off (or on a machine without EFI) the module loads. On
+the first load after boot the kernel logs two lines, both expected:
+
+```
+sinput: loading out-of-tree module taints kernel.
+sinput: module verification failed: signature and/or required key missing - tainting kernel
+```
+
+They set two separate taint flags, which you can see with
+`cat /proc/sys/kernel/tainted`:
+
+- `O` (4096): any module built outside the kernel tree sets this. Signing
+  doesn't clear it. Only being merged into the kernel does.
+- `E` (8192): the module has no signature from a key the kernel trusts.
+  Signing with an enrolled key clears it (see below).
+
+Neither flag changes how the driver or the kernel behaves. The only
+effect is that upstream kernel developers may set aside crash reports
+from a tainted kernel, so reproduce a kernel bug without `sinput` loaded
+before you report it there.
 
 Neither the module nor the `.deb`s are signed, and these scripts don't
 do signing. If you need either, that's up to you. With Secure Boot on,
