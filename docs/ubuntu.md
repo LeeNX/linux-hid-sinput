@@ -213,9 +213,40 @@ mokutil --sb-state                    # "SecureBoot enabled" means it will be re
 cat /sys/kernel/security/lockdown     # [none] means unsigned modules load
 ```
 
-With Secure Boot off (or on a machine without EFI) the module loads. The
-kernel logs `module verification failed: signature and/or required key
-missing - tainting kernel` once, which is expected.
+With Secure Boot off (or on a machine without EFI) the module loads. On
+the first load after boot the kernel logs two lines, both expected:
+
+```
+sinput: loading out-of-tree module taints kernel.
+sinput: module verification failed: signature and/or required key missing - tainting kernel
+```
+
+Each line is printed only once per boot, independently of the other.
+If an earlier module (a GPU or VM driver, say) was out-of-tree, the
+first line already appeared naming that module. If it was unsigned, the
+second one did. `sinput` then logs only the line that hasn't appeared
+yet, or neither.
+
+The two lines set separate taint flags, which you can see with
+`cat /proc/sys/kernel/tainted`:
+
+- `O` (4096): set by any module built outside the kernel tree. Signing
+  doesn't prevent it. Only being merged into the kernel does.
+- `E` (8192): set by a module without a signature from a key the kernel
+  trusts. A module signed with an enrolled key doesn't set it (see
+  below).
+
+Once set, a flag stays until the next reboot. Unloading the module, or
+loading a signed build of it later, doesn't clear it.
+
+With default settings neither flag changes how the driver or the kernel
+behaves. The exception is a kernel booted with `panic_on_taint=` set to
+a mask that includes either flag: loading the module then panics it.
+Otherwise the only effect is that upstream kernel developers may set
+aside crash reports from a tainted kernel. Before reporting a kernel bug
+there, reboot without `sinput` (and any other out-of-tree module) loaded,
+and check that `/proc/sys/kernel/tainted` no longer includes 4096 or
+8192.
 
 Neither the module nor the `.deb`s are signed, and these scripts don't
 do signing. If you need either, that's up to you. With Secure Boot on,
