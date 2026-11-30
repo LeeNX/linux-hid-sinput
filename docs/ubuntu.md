@@ -221,10 +221,11 @@ sinput: loading out-of-tree module taints kernel.
 sinput: module verification failed: signature and/or required key missing - tainting kernel
 ```
 
-Each line is printed only once per boot, for whichever module sets the
-flag first. If another out-of-tree or unsigned module (a GPU or VM
-driver, say) loaded earlier, the lines name that module and `sinput`
-logs nothing.
+Each line is printed only once per boot, independently of the other.
+If an earlier module (a GPU or VM driver, say) was out-of-tree, the
+first line already appeared naming that module. If it was unsigned, the
+second one did. `sinput` then logs only the line that hasn't appeared
+yet, or neither.
 
 The two lines set separate taint flags, which you can see with
 `cat /proc/sys/kernel/tainted`:
