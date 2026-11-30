@@ -221,18 +221,31 @@ sinput: loading out-of-tree module taints kernel.
 sinput: module verification failed: signature and/or required key missing - tainting kernel
 ```
 
-They set two separate taint flags, which you can see with
+Each line is printed only once per boot, for whichever module sets the
+flag first. If another out-of-tree or unsigned module (a GPU or VM
+driver, say) loaded earlier, the lines name that module and `sinput`
+logs nothing.
+
+The two lines set separate taint flags, which you can see with
 `cat /proc/sys/kernel/tainted`:
 
-- `O` (4096): any module built outside the kernel tree sets this. Signing
-  doesn't clear it. Only being merged into the kernel does.
-- `E` (8192): the module has no signature from a key the kernel trusts.
-  Signing with an enrolled key clears it (see below).
+- `O` (4096): set by any module built outside the kernel tree. Signing
+  doesn't prevent it. Only being merged into the kernel does.
+- `E` (8192): set by a module without a signature from a key the kernel
+  trusts. A module signed with an enrolled key doesn't set it (see
+  below).
 
-Neither flag changes how the driver or the kernel behaves. The only
-effect is that upstream kernel developers may set aside crash reports
-from a tainted kernel, so reproduce a kernel bug without `sinput` loaded
-before you report it there.
+Once set, a flag stays until the next reboot. Unloading the module, or
+loading a signed build of it later, doesn't clear it.
+
+With default settings neither flag changes how the driver or the kernel
+behaves. The exception is a kernel booted with `panic_on_taint=` set to
+a mask that includes either flag: loading the module then panics it.
+Otherwise the only effect is that upstream kernel developers may set
+aside crash reports from a tainted kernel. Before reporting a kernel bug
+there, reboot without `sinput` (and any other out-of-tree module) loaded,
+and check that `/proc/sys/kernel/tainted` no longer includes 4096 or
+8192.
 
 Neither the module nor the `.deb`s are signed, and these scripts don't
 do signing. If you need either, that's up to you. With Secure Boot on,
