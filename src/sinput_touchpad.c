@@ -100,6 +100,7 @@ static struct input_dev *sinput_touchpad_create(struct sinput_device *sdev,
 
 	tp->name = name;
 	tp->phys = sdev->hdev->phys;
+	tp->uniq = sdev->hdev->uniq;
 	tp->dev.parent = &sdev->hdev->dev;
 	tp->id.bustype = sdev->hdev->bus;
 	tp->id.vendor = sdev->hdev->vendor;

@@ -89,7 +89,7 @@ if [ "${#remotes[@]}" -eq 0 ]; then
 fi
 
 for remote in "${remotes[@]}"; do
-  if ! git remote | grep -qx "$remote"; then
+  if ! git remote get-url "$remote" >/dev/null 2>&1; then
     echo "error: remote '$remote' is not configured. Configured remotes:" >&2
     git remote -v >&2
     exit 1
