@@ -30,7 +30,7 @@ chmod 0755 "$WORKDIR"
 SRCDIR="$WORKDIR/usr/src/${PACKAGE_NAME}-${PACKAGE_VERSION}"
 mkdir -p "$SRCDIR" "$WORKDIR/DEBIAN"
 cp Makefile dkms.conf "$SRCDIR/"
-cp -r src "$SRCDIR/"
+cp -R src "$SRCDIR/"
 
 # The runtime VID/PID support files (udev rule, claim helper,
 # /etc/sinput/ids.conf) live in sinput-common (scripts/build-common-deb.sh),
