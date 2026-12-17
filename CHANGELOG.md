@@ -11,6 +11,8 @@ means driver fixes, or a release that changes no driver code at all
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-17
+
 ### Fixed
 
 - The gamepad, IMU and touchpad input devices now carry the HID device's
@@ -19,6 +21,10 @@ means driver fixes, or a release that changes no driver code at all
   `ENOENT` on all three, and SDL's evdev backend, which pairs a
   motion-sensor device with its gamepad by `uniq`, found no IMU: SDL apps
   on the evdev path (HIDAPI off) saw no accelerometer or gyro.
+  HIL-verified on a Raspberry Pi 4 (6.18.65+rpt-rpi-v8, SDL 3.4.18).
+- `scripts/release.sh` checks a `--remote` with `git remote get-url`, and
+  `scripts/build-source-deb.sh` copies with `cp -R`: shellcheck 0.12
+  flagged both lines.
 
 ## [0.4.5] - 2026-11-28
 
@@ -267,7 +273,8 @@ First release.
 - CI on Gitea, GitHub and GitLab, and release tooling (`scripts/release.sh`
   plus release workflows that attach both `.deb` files).
 
-[Unreleased]: https://github.com/LeeNX/linux-hid-sinput/compare/v0.4.5...HEAD
+[Unreleased]: https://github.com/LeeNX/linux-hid-sinput/compare/v0.4.6...HEAD
+[0.4.6]: https://github.com/LeeNX/linux-hid-sinput/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/LeeNX/linux-hid-sinput/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/LeeNX/linux-hid-sinput/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/LeeNX/linux-hid-sinput/compare/v0.4.2...v0.4.3
