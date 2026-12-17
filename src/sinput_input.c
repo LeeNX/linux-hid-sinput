@@ -175,6 +175,7 @@ int sinput_input_init(struct sinput_device *sdev)
 
 	in->name = "SInput Gamepad";
 	in->phys = sdev->hdev->phys;
+	in->uniq = sdev->hdev->uniq;
 	in->id.bustype = sdev->hdev->bus;
 	in->id.vendor = sdev->hdev->vendor;
 	in->id.product = sdev->hdev->product;
@@ -238,10 +239,13 @@ int sinput_imu_init(struct sinput_device *sdev)
 	imu->name = "SInput IMU";
 	imu->phys = sdev->hdev->phys;
 	/*
-	 * Same ids as the gamepad and touchpad devices, like hid-playstation's
-	 * sensors device: userspace pairs a motion-sensor input device with its
-	 * gamepad by these (plus phys/uniq).
+	 * Same ids and uniq as the gamepad and touchpad devices, like
+	 * hid-playstation's sensors device: userspace pairs a motion-sensor input
+	 * device with its gamepad by these. SDL's evdev backend matches on uniq
+	 * alone, and EVIOCGUNIQ fails (ENOENT) on a device whose uniq is unset,
+	 * so without it SDL finds no sensors.
 	 */
+	imu->uniq = sdev->hdev->uniq;
 	imu->id.bustype = sdev->hdev->bus;
 	imu->id.vendor = sdev->hdev->vendor;
 	imu->id.product = sdev->hdev->product;

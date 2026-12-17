@@ -11,6 +11,15 @@ means driver fixes, or a release that changes no driver code at all
 
 ## [Unreleased]
 
+### Fixed
+
+- The gamepad, IMU and touchpad input devices now carry the HID device's
+  `uniq` (over BLE, the gamepad's address), as `hid-input` and
+  `hid-playstation` set it. It was unset, so `EVIOCGUNIQ` failed with
+  `ENOENT` on all three, and SDL's evdev backend, which pairs a
+  motion-sensor device with its gamepad by `uniq`, found no IMU: SDL apps
+  on the evdev path (HIDAPI off) saw no accelerometer or gyro.
+
 ## [0.4.5] - 2026-11-28
 
 ### Added
